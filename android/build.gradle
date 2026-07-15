@@ -1,0 +1,56 @@
+group = "io.lucra.flutter"
+version = "0.2.0"
+
+buildscript {
+    ext.kotlin_version = "2.2.20"
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.11.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "io.lucra.flutter"
+    compileSdk = 35
+
+    defaultConfig {
+        // Lucra sdk-core 6.3.0 declares minSdk 24.
+        minSdk = 24
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = "11"
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+    }
+}
+
+dependencies {
+    // Lucra Headless Tournaments SDK (Maven Central, no auth required).
+    // sdk-core is the headless client; sdk-ui provides the LucraFlow screens.
+    implementation("com.lucrasports.sdk:sdk-core:6.3.0")
+    implementation("com.lucrasports.sdk:sdk-ui:6.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+}

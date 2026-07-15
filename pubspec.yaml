@@ -1,0 +1,28 @@
+name: lucra_flutter
+description: >-
+  Flutter plugin for the Lucra SDK. Ships the Dart API plus the iOS/Android
+  native bridges registered on the `lucra_sdk_channel` MethodChannel.
+version: 0.2.0
+publish_to: 'none'
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.lucra.flutter
+        pluginClass: LucraFlutterPlugin
+      ios:
+        pluginClass: LucraFlutterPlugin
