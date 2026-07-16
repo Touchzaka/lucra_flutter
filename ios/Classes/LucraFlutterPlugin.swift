@@ -16,10 +16,23 @@ import LucraSDK
 import UIKit
 
 /// Wraps `FlutterResult` so it can be safely captured across the main-actor hop.
+/// Delivers at most one reply: a `FlutterResult` is strictly one-shot, and some
+/// SDK callbacks can fire more than once for a single call — later replies are
+/// silently dropped (mirrors the Android `replyOnce` guard, where a second
+/// reply is a fatal "Reply already submitted").
 private final class LucraFlutterResult: @unchecked Sendable {
     private let result: FlutterResult
+    private let lock = NSLock()
+    private var replied = false
+
     init(_ result: @escaping FlutterResult) { self.result = result }
+
     func callAsFunction(_ value: Any?) {
+        lock.lock()
+        let isFirstReply = !replied
+        replied = true
+        lock.unlock()
+        guard isFirstReply else { return }
         let captured = value
         DispatchQueue.main.async { self.result(captured) }
     }

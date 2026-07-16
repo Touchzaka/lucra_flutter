@@ -254,6 +254,19 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
             )
             return
         }
+        // The `configure` callback is a recurring user-state observer, not a
+        // one-shot completion: the SDK invokes it again on every later user-state
+        // change (e.g. queued-until-login first, then again once login finishes).
+        // A MethodChannel.Result is strictly one-shot — a second reply is a fatal
+        // "Reply already submitted" — so deliver only the first outcome and
+        // silently ignore the rest. Never unregister or throw: the SDK owns the
+        // observer's lifecycle.
+        val replied = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun replyOnce(block: (MethodChannel.Result) -> Unit) {
+            if (replied.compareAndSet(false, true)) {
+                reply(result, block)
+            }
+        }
         mainScope.launch {
             try {
                 LucraClient.waitForLucraClient()
@@ -263,7 +276,7 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
                     SDKUser(metadata = mapOf("externalId" to externalId)),
                 ) { sdkResult ->
                     when (sdkResult) {
-                        is SDKUserResult.Error -> reply(result) {
+                        is SDKUserResult.Error -> replyOnce {
                             it.error(
                                 CODE_AUTHENTICATION,
                                 sdkResult.error.message ?: "Lucra authentication failed.",
@@ -273,11 +286,11 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
                         // Success, queued-until-login, and other transient states are
                         // all treated as a successful sign-in attempt: the SDK will
                         // finish binding once login completes.
-                        else -> reply(result) { it.success(true) }
+                        else -> replyOnce { it.success(true) }
                     }
                 }
             } catch (e: Exception) {
-                reply(result) {
+                replyOnce {
                     it.error(CODE_AUTHENTICATION, e.message ?: "Lucra authentication failed.", null)
                 }
             }
@@ -477,6 +490,15 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
             result.error(CODE_UNKNOWN, "tournamentId is required.", null)
             return
         }
+        // Guard against the SDK callback firing more than once: a
+        // MethodChannel.Result is strictly one-shot and a second reply is a
+        // fatal "Reply already submitted" (see `signIn`).
+        val replied = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun replyOnce(block: (MethodChannel.Result) -> Unit) {
+            if (replied.compareAndSet(false, true)) {
+                reply(result, block)
+            }
+        }
         mainScope.launch {
             try {
                 LucraClient.waitForLucraClient()
@@ -484,17 +506,17 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
                 // any backend join code is unused on this platform.
                 LucraClient().joinTournament(tournamentId) { outcome ->
                     when (outcome) {
-                        is PoolTournament.JoinTournamentResult.Success -> reply(result) {
+                        is PoolTournament.JoinTournamentResult.Success -> replyOnce {
                             it.success(mapOf("tournamentId" to tournamentId))
                         }
-                        is PoolTournament.JoinTournamentResult.Failure -> reply(result) {
+                        is PoolTournament.JoinTournamentResult.Failure -> replyOnce {
                             val (code, message) = mapTournamentFailure(outcome.failure)
                             it.error(code, message, null)
                         }
                     }
                 }
             } catch (e: Exception) {
-                reply(result) { it.error(CODE_UNKNOWN, e.message ?: "Failed to join.", null) }
+                replyOnce { it.error(CODE_UNKNOWN, e.message ?: "Failed to join.", null) }
             }
         }
     }
@@ -505,6 +527,15 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
         if (tournamentId.isNullOrEmpty() || score == null) {
             result.error(CODE_UNKNOWN, "tournamentId and score are required.", null)
             return
+        }
+        // Guard against the SDK callback firing more than once: a
+        // MethodChannel.Result is strictly one-shot and a second reply is a
+        // fatal "Reply already submitted" (see `signIn`).
+        val replied = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun replyOnce(block: (MethodChannel.Result) -> Unit) {
+            if (replied.compareAndSet(false, true)) {
+                reply(result, block)
+            }
         }
         mainScope.launch {
             try {
@@ -517,15 +548,15 @@ class LucraFlutterPlugin : FlutterPlugin, ActivityAware {
                 ) { outcome ->
                     when (outcome) {
                         is PoolTournament.SubmitTournamentScoreResult.SubmitTournamentsScoreOutput ->
-                            reply(result) { it.success(null) }
-                        is PoolTournament.SubmitTournamentScoreResult.Failure -> reply(result) {
+                            replyOnce { it.success(null) }
+                        is PoolTournament.SubmitTournamentScoreResult.Failure -> replyOnce {
                             val (code, message) = mapTournamentFailure(outcome.failure)
                             it.error(code, message, null)
                         }
                     }
                 }
             } catch (e: Exception) {
-                reply(result) {
+                replyOnce {
                     it.error(CODE_UNKNOWN, e.message ?: "Failed to submit score.", null)
                 }
             }

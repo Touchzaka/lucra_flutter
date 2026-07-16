@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1
+
+- **Android:** fixed a fatal `IllegalStateException: Reply already submitted`
+  crash after `signIn`. The Lucra SDK's `configure` callback is a recurring
+  user-state observer (it fires again when login completes or user state
+  changes), and each invocation replied to the same one-shot
+  `MethodChannel.Result`. The reply is now guarded to fire at most once
+  (same `AtomicBoolean` + `replyOnce` pattern as `getKycStatus`); later
+  observer invocations are silently ignored.
+- **Android:** applied the same reply-once guard to `joinTournament` and
+  `submitUserScore`, whose results are also handed to SDK callbacks.
+- **iOS:** the shared `LucraFlutterResult` wrapper now delivers at most one
+  reply per call for consistency (a double `FlutterResult` call doesn't crash
+  on iOS, but the second reply was undefined behavior).
+- No Dart API changes — drop-in patch release.
+
 ## 0.2.0
 
 - Converted from a pure Dart package into a full Flutter plugin: the
